@@ -278,15 +278,11 @@
   <!-- Full-viewport confetti canvas for the birthday wish celebration -->
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
 
-  <!-- Hidden audio & off-screen media container so there is NO visible music widget or player UI -->
+  <!-- Hidden audio element pointing to your Last Night on Earth MP3 file -->
   <div id="hidden-music-stage" aria-hidden="true" style="position: fixed; width: 1px; height: 1px; left: -9999px; top: -9999px; overflow: hidden; opacity: 0; pointer-events: none;">
-    <audio id="bg-audio" loop preload="auto" playsinline></audio>
-    <iframe
-      id="yt-background-frame"
-      title="Last Night on Earth Background Audio"
-      allow="autoplay; encrypted-media"
-      src=""
-    ></iframe>
+    <audio id="bg-audio" loop preload="auto" playsinline>
+      <source src="[Sub Thai] Last Night on Earth - Green Day.mp3" type="audio/mpeg" />
+    </audio>
   </div>
 
   <!-- Opening Cover / Gate Screen ("HAPPY BIRTHDAY" + "Do you wish to open your birthday card?") -->
@@ -691,12 +687,12 @@
     })();
 
     /**
-     * 4. HIDDEN BACKGROUND MUSIC ("Last Night on Earth — Green Day")
-     * Plays immediately when the user clicks "Open" on the cover page without any visible widget.
+     * 4. HIDDEN BACKGROUND MUSIC ("Last Night on Earth" MP3)
+     * Plays the MP3 file directly when the user clicks "Open", with a synth fallback
+     * only if the MP3 file cannot be loaded (for example, if opened without the MP3 alongside it).
      */
     const MusicController = (function initHiddenBackgroundMusic() {
       const audioEl = document.getElementById('bg-audio');
-      const ytFrame = document.getElementById('yt-background-frame');
 
       let isStarted = false;
       let audioCtx = null;
@@ -792,29 +788,28 @@
         schedulerTimer = setTimeout(scheduleNextNote, dur * 1000);
       }
 
-      function startHiddenMediaFallback() {
-        if (ytFrame && !ytFrame.src) {
-          try {
-            ytFrame.src = 'https://www.youtube.com/embed/results?search_query=Last+Night+on+Earth+Green+Day&autoplay=1';
-          } catch (err) {
-            // Ignore sandboxed iframe restrictions
-          }
-        }
-        if (audioEl && audioEl.src) {
-          audioEl.volume = 0.6;
-          audioEl.play().catch(() => {});
-        }
+      function startSynthFallback() {
+        ensureAudioContext();
+        clearTimeout(schedulerTimer);
+        scheduleNextNote();
       }
 
       function playMusic() {
         try {
           isStarted = true;
-          ensureAudioContext();
-          startHiddenMediaFallback();
-          clearTimeout(schedulerTimer);
-          scheduleNextNote();
+          if (audioEl) {
+            audioEl.volume = 0.65;
+            const playPromise = audioEl.play();
+            if (playPromise && typeof playPromise.then === 'function') {
+              playPromise.catch(() => {
+                startSynthFallback();
+              });
+            }
+          } else {
+            startSynthFallback();
+          }
         } catch (err) {
-          // Never allow audio errors to block the card
+          startSynthFallback();
         }
       }
 
